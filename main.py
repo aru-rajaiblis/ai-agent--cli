@@ -1,8 +1,12 @@
 # Setup
-import os
-import argparse
+from call_function import available_functions, call_function
+from prompts import system_prompt
 from dotenv import load_dotenv
 from openai import OpenAI
+import sys
+import os
+import argparse
+import json
 
 load_dotenv()
 api_key = os.environ.get("OPENROUTER_API_KEY")
@@ -22,30 +26,46 @@ client = OpenAI(
 )
 
 messages = [
+    {"role": "system", "content": system_prompt},
     {"role": "user", "content": args.user_prompt},
 ]
 
-response = client.chat.completions.create(
-    model = "openrouter/free",
-    messages = messages
-)
+MAX_ITERS = 20
 
+for _ in range(MAX_ITERS):
+    response = client.chat.completions.create(
+        model="openrouter/free",
+        messages=messages,
+        tools=available_functions,
+    )
 
-reasoning_tokens = response.usage.completion_tokens_details.reasoning_tokens
-prompt_token = response.usage.prompt_tokens 
-body = response.choices[0].message.content 
+    if args.verbose:
+        prompt_tokens = response.usage.prompt_tokens
+        completion_tokens = response.usage.completion_tokens
+        print(f"Prompt tokens: {prompt_tokens}")
+        print(f"Response tokens: {completion_tokens}")
 
-if args.verbose:
-    print(f"User prompt: {args.user_prompt}")
-    print(f"Prompt tokens: {prompt_token}")
-    print(f"Response tokens: {reasoning_tokens}")
+    # 1. Ambil pesan dari asisten dan masukkan ke riwayat percakapan
+    message = response.choices[0].message
+    messages.append(message)
 
-from functions.get_files_info import get_files_info
+    # 2. Jika tidak ada tool_calls, berarti model sudah punya jawaban akhir
+    if not message.tool_calls:
+        print("Final response:")
+        print(message.content)
+        break
 
-print(get_files_info("calculator", "."))
-print(get_files_info("calculator", "/bin"))
-print(get_files_info("calculator", "../"))
-print(get_files_info("calculator", "main.py"))
+    # 3. Jika ada tool_calls, eksekusi satu per satu dan kirim hasilnya ke messages
+    for tool_call in message.tool_calls:
+        result_message = call_function(tool_call, verbose=args.verbose)
+        if not result_message.get("content"):
+            raise RuntimeError(f"Empty tool response for {tool_call.function.name}")
 
-print("Response:")
-print(body)
+        if args.verbose:
+            print(f"-> {result_message['content']}")
+
+        messages.append(result_message)
+else:
+    # Blok `else` pada `for` hanya jalan jika loop tidak pernah terkena `break`
+    print(f"Error: Maximum iterations ({MAX_ITERS}) reached without a final response.")
+    sys.exit(1)
