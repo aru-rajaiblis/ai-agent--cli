@@ -1,0 +1,23 @@
+from functions.get_file_content import get_file_content
+
+# 1. Test truncation pada lorem.txt
+result = get_file_content("calculator", "lorem.txt")
+print(f"lorem.txt length: {len(result)}")
+print(f"lorem.txt truncated: {'truncated' in result}")
+print()
+
+# 2. Test file valid & error cases
+print("main.py:")
+print(get_file_content("calculator", "main.py"))
+print()
+
+print("pkg/calculator.py:")
+print(get_file_content("calculator", "pkg/calculator.py"))
+print()
+
+print("/bin/cat:")
+print(get_file_content("calculator", "/bin/cat"))
+print()
+
+print("pkg/does_not_exist.py:")
+print(get_file_content("calculator", "pkg/does_not_exist.py"))

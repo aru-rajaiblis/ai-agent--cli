@@ -40,5 +40,12 @@ if args.verbose:
     print(f"Prompt tokens: {prompt_token}")
     print(f"Response tokens: {reasoning_tokens}")
 
+from functions.get_files_info import get_files_info
+
+print(get_files_info("calculator", "."))
+print(get_files_info("calculator", "/bin"))
+print(get_files_info("calculator", "../"))
+print(get_files_info("calculator", "main.py"))
+
 print("Response:")
 print(body)
